@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Space Grammar: Present Perfect Mission</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #020208;
+            color: #fff;
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            overflow: hidden;
+        }
+        /* Main Layout wrapper using CSS Flex strictly bounded to 100vh / 100dvh */
+        #app-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 800px;
+            height: 100vh;
+            height: 100dvh;
+            margin: 0 auto;
+            padding: 4px 6px;
+            gap: 4px;
+        }
+
+        #game-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            background: #000;
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.35), inset 0 0 40px rgba(0, 100, 255, 0.2);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* UI Overlay - Responsive compact CSS Grid */
+        #ui-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 5px 8px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            align-items: center;
+            background: linear-gradient(180deg, rgba(5, 10, 25, 0.95) 0%, rgba(5, 10, 25, 0.7) 85%, rgba(5, 10, 25, 0) 100%);
+            z-index: 10;
+        }
+        .ui-badge {
+            background: rgba(0, 240, 255, 0.12);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            padding: 3px 2px;
+            border-radius: 12px;
+            backdrop-filter: blur(4px);
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 0.2px;
+            text-shadow: 0 0 6px rgba(0, 240, 255, 0.6);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #sentence-builder {
+            position: absolute;
+            top: 36px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 15, 35, 0.92);
+            border: 2px solid #ffe600;
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #ffe600;
+            width: 94%;
+            max-width: 480px;
+            text-align: center;
+            box-shadow: 0 0 12px rgba(255, 230, 0, 0.35);
+            backdrop-filter: blur(6px);
+            z-index: 10;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(12, 18, 45, 0.98) 0%, rgba(4, 6, 18, 0.99) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 16px;
+            z-index: 20;
+            overflow-y: auto;
+        }
+        h1 {
+            font-size: 24px;
+            color: #00f0ff;
+            margin-bottom: 8px;
+            text-shadow: 0 0 15px rgba(0, 240, 255, 0.8);
+            letter-spacing: 0.5px;
+        }
+        p {
+            font-size: 13px;
+            margin-bottom: 10px;
+            line-height: 1.4;
+            max-width: 480px;
+            color: #d1f4ff;
+        }
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0 14px 0;
+        }
+        .mode-btn {
+            background: rgba(0, 240, 255, 0.1);
+            border: 2px solid #00f0ff;
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        .mode-btn.active {
+            background: #00f0ff;
+            color: #000;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.8);
+        }
+        .btn {
+            background: linear-gradient(135deg, #00f0ff, #7000ff);
+            color: #fff;
+            border: none;
+            padding: 10px 26px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 0 16px rgba(0, 240, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .btn:hover, .btn:active {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(255, 230, 0, 0.8);
+            background: linear-gradient(135deg, #ffe600, #ff0055);
+            color: #000;
+        }
+
+        /* Mobile Bottom Controls */
+        #mobile-controls {
+            display: flex;
+            width: 100%;
+            height: 52px;
+            gap: 8px;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .ctrl-btn {
+            background: rgba(0, 240, 255, 0.12);
+            border: 2px solid #00f0ff;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 10px;
+            box-shadow: inset 0 0 12px rgba(0, 240, 255, 0.1), 0 3px 10px rgba(0,0,0,0.4);
+            touch-action: manipulation;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ctrl-btn-fire {
+            background: rgba(255, 0, 85, 0.25);
+            border-color: #ff0055;
+            box-shadow: inset 0 0 12px rgba(255, 0, 85, 0.2), 0 3px 10px rgba(0,0,0,0.4);
+            flex: 1.5;
+            font-size: 15px;
+        }
+        .ctrl-btn:active {
+            background: rgba(255, 230, 0, 0.4);
+            border-color: #ffe600;
+        }
+        .classroom-notice {
+            background: rgba(32, 33, 36, 0.9);
+            border: 2px dashed #34a853;
+            border-radius: 10px;
+            padding: 10px;
+            margin-top: 10px;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 12px;
+            box-shadow: 0 0 12px rgba(52, 168, 83, 0.2);
+        }
+        .classroom-notice span {
+            color: #4285f4;
+        }
+        .stat-box {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 14px;
+            border-radius: 8px;
+            margin: 4px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-layout">
+    <div id="game-container">
+        <div id="ui-bar">
+            <div class="ui-badge">⏱️ <span id="timer-display">00:00</span></div>
+            <div class="ui-badge">🎯 Lvl: <span id="level-display">1/20</span></div>
+            <div class="ui-badge">⚙️ <span id="mode-display">Easy</span></div>
+            <div class="ui-badge">❌ Err: <span id="errors-display" style="color: #ff4d4d;">0</span></div>
+        </div>
+
+        <div id="sentence-builder">Your sentence: <span id="current-sentence">...</span></div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="screen">
+            <h1>🚀 Space Grammar Mission</h1>
+            <p><strong>Goal:</strong> Shoot the meteorites in the <u>correct order</u> to form complete sentences in <strong>Present Perfect</strong>.</p>
+            
+            <p style="margin-bottom: 2px;"><strong>Select Difficulty:</strong></p>
+            <div class="mode-selector">
+                <button class="mode-btn active" id="mode-easy" onclick="setDifficulty('easy')">🟢 Easy Mode</button>
+                <button class="mode-btn" id="mode-hard" onclick="setDifficulty('hard')">🔴 Hard Mode</button>
+            </div>
+
+            <p>🎮 <strong>Controls:</strong> Arrow keys ⬅️ ➡️ / A-D | Shoot: Spacebar or FIRE button.</p>
+            <button class="btn" onclick="startGame()">Start Mission (20 Levels)</button>
+        </div>
+
+        <!-- Win Screen -->
+        <div id="win-screen" class="screen" style="display: none;">
+            <h1 style="color: #00f0ff;">🎉 Mission Accomplished!</h1>
+            <p id="win-summary-text">You have successfully completed all 20 Present Perfect levels.</p>
+            
+            <div style="display: flex; justify-content: center; flex-wrap: wrap;">
+                <div class="stat-box">⏱️ Time: <strong id="final-time" style="color:#ffe600;">00:00</strong></div>
+                <div class="stat-box">⚙️ Mode: <strong id="final-mode" style="color:#00f0ff;">Easy</strong></div>
+                <div class="stat-box">❌ Errors: <strong id="final-errors" style="color:#ff4d4d;">0</strong></div>
+            </div>
+
+            <div class="classroom-notice">
+                📸 <strong>STUDENTS ATTENTION!</strong><br>
+                Take a <span>screenshot</span> of this final screen and <u>upload it to Google Classroom</u>.
+            </div>
+            <br>
+            <button class="btn" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <button class="ctrl-btn" id="btn-left">⬅️</button>
+        <button class="ctrl-btn ctrl-btn-fire" id="btn-fire">🔥 FIRE</button>
+        <button class="ctrl-btn" id="btn-right">➡️</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = 800;
+    canvas.height = 600;
+
+    const allSentences = [
+        { words: ["I", "have", "visited", "London"] },
+        { words: ["She", "has", "not", "finished"] },
+        { words: ["Have", "you", "seen", "him?"] },
+        { words: ["They", "have", "eaten", "pizza"] },
+        { words: ["He", "has", "not", "called"] },
+        { words: ["Has", "she", "arrived", "yet?"] },
+        { words: ["We", "have", "cleaned", "the", "room"] },
+        { words: ["I", "have", "never", "flown", "abroad"] },
+        { words: ["Have", "they", "done", "their", "homework?"] },
+        { words: ["Tom", "has", "lost", "his", "keys"] },
+        { words: ["My", "parents", "have", "bought", "a", "car"] },
+        { words: ["She", "has", "already", "read", "that", "book"] },
+        { words: ["We", "have", "not", "visited", "the", "museum"] },
+        { words: ["Has", "he", "ever", "travelled", "by", "plane?"] },
+        { words: ["The", "train", "has", "just", "arrived"] },
+        { words: ["I", "have", "known", "her", "for", "years"] },
+        { words: ["They", "have", "lived", "here", "since", "2020"] },
+        { words: ["Have", "you", "finished", "your", "project", "yet?"] },
+        { words: ["He", "has", "worked", "here", "for", "long"] },
+        { words: ["We", "have", "never", "seen", "snow"] },
+        { words: ["The", "children", "have", "gone", "to", "bed"] },
+        { words: ["Has", "it", "stopped", "raining", "yet?"] },
+        { words: ["I", "have", "not", "spoken", "to", "Jack"] },
+        { words: ["Our", "team", "has", "won", "the", "game"] },
+        { words: ["Have", "you", "ever", "tried", "sushi?"] }
+    ];
+
+    let sentencesData = [];
+    let TOTAL_LEVELS = 20;
+
+    let currentDifficulty = 'easy';
+    let currentSentenceIdx = 0;
+    let targetWordIdx = 0;
+    let builtSentence = [];
+    let errorsCount = 0;
+    let gameActive = false;
+    
+    let startTime;
+    let timerInterval;
+
+    let player = {
+        x: canvas.width / 2 - 30,
+        y: canvas.height - 70,
+        width: 60,
+        height: 50,
+        speed: 8
+    };
+
+    let bullets = [];
+    let meteors = [];
+    let stars = [];
+    let nebulae = [];
+
+    const keys = {};
+
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (e.code === 'Space' && gameActive) {
+            shootBullet();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    const setupTouchBtn = (id, code) => {
+        const btn = document.getElementById(id);
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; });
+        btn.addEventListener('mousedown', (e) => { e.preventDefault(); keys[code] = true; });
+        btn.addEventListener('mouseup', (e) => { e.preventDefault(); keys[code] = false; });
+    };
+
+    setupTouchBtn('btn-left', 'ArrowLeft');
+    setupTouchBtn('btn-right', 'ArrowRight');
+    
+    document.getElementById('btn-fire').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameActive) shootBullet();
+    });
+    document.getElementById('btn-fire').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (gameActive) shootBullet();
+    });
+
+    function setDifficulty(mode) {
+        currentDifficulty = mode;
+        document.getElementById('mode-easy').classList.toggle('active', mode === 'easy');
+        document.getElementById('mode-hard').classList.toggle('active', mode === 'hard');
+        document.getElementById('mode-display').innerText = mode === 'easy' ? 'Easy' : 'Hard';
+    }
+
+    function initSpaceBackground() {
+        stars = [];
+        for (let i = 0; i < 90; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 1.8 + 0.3,
+                alpha: Math.random(),
+                speed: Math.random() * 0.4 + 0.1,
+                twinkleSpeed: Math.random() * 0.03 + 0.01
+            });
+        }
+
+        nebulae = [
+            { x: 150, y: 180, radius: 180, color: 'rgba(112, 0, 255, 0.15)' },
+            { x: 650, y: 350, radius: 220, color: 'rgba(0, 240, 255, 0.12)' },
+            { x: 400, y: 100, radius: 150, color: 'rgba(255, 0, 128, 0.08)' }
+        ];
+    }
+
+    function updateAndDrawBackground() {
+        nebulae.forEach(n => {
+            let grad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.radius);
+            grad.addColorStop(0, n.color);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        stars.forEach(star => {
+            star.y += star.speed;
+            star.alpha += star.twinkleSpeed;
+            if (star.alpha > 1 || star.alpha < 0.2) star.twinkleSpeed *= -1;
+
+            if (star.y > canvas.height) {
+                star.y = 0;
+                star.x = Math.random() * canvas.width;
+            }
+
+            ctx.fillStyle = `rgba(255, 255, 255, ${Math.abs(star.alpha)})`;
+            ctx.beginPath();
+            ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('win-screen').style.display = 'none';
+        
+        sentencesData = [...allSentences].sort(() => Math.random() - 0.5).slice(0, TOTAL_LEVELS);
+        
+        currentSentenceIdx = 0;
+        errorsCount = 0;
+        gameActive = true;
+        
+        document.getElementById('errors-display').innerText = errorsCount;
+        document.getElementById('mode-display').innerText = currentDifficulty === 'easy' ? 'Easy' : 'Hard';
+        
+        initSpaceBackground();
+        startTimer();
+        loadLevel();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function resetGame() {
+        document.getElementById('win-screen').style.display = 'none';
+        document.getElementById('start-screen').style.display = 'flex';
+    }
+
+    function startTimer() {
+        startTime = Date.now();
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const secs = String(elapsed % 60).padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${mins}:${secs}`;
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInterval);
+    }
+
+    function loadLevel() {
+        targetWordIdx = 0;
+        builtSentence = [];
+        bullets = [];
+        updateUI();
+
+        const currentData = sentencesData[currentSentenceIdx];
+        let shuffledWords = [...currentData.words].sort(() => Math.random() - 0.5);
+
+        meteors = [];
+        const minY = 145;
+        const maxY = 380;
+
+        shuffledWords.forEach((word, index) => {
+            const angle = Math.random() * Math.PI * 2;
+            
+            // Speed logic: Easy mode uses uniform moderate speed; Hard mode assigns varied unpredictable speeds
+            let speed;
+            if (currentDifficulty === 'easy') {
+                speed = 1.0 + Math.random() * 0.3;
+            } else {
+                // Varied speeds between fast (1.8) and super fast (3.2)
+                speed = 1.8 + Math.random() * 1.4;
+            }
+
+            meteors.push({
+                word: word,
+                radius: 42,
+                x: 100 + (index * ((canvas.width - 200) / shuffledWords.length)),
+                y: minY + Math.random() * (maxY - minY),
+                dx: Math.cos(angle) * speed,
+                dy: Math.sin(angle) * speed,
+                rot: Math.random() * Math.PI,
+                rotSpeed: (Math.random() - 0.5) * 0.04
+            });
+        });
+    }
+
+    function updateUI() {
+        document.getElementById('level-display').innerText = `${currentSentenceIdx + 1}/${sentencesData.length}`;
+        document.getElementById('current-sentence').innerText = builtSentence.join(" ") || "...";
+    }
+
+    function shootBullet() {
+        bullets.push({
+            x: player.x + player.width / 2,
+            y: player.y,
+            radius: 4,
+            speed: 12
+        });
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        updateAndDrawBackground();
+
+        if ((keys['ArrowLeft'] || keys['KeyA']) && player.x > 10) {
+            player.x -= player.speed;
+        }
+        if ((keys['ArrowRight'] || keys['KeyD']) && player.x < canvas.width - player.width - 10) {
+            player.x += player.speed;
+        }
+
+        drawShip(player.x, player.y);
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            let b = bullets[i];
+            b.y -= b.speed;
+
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00f0ff';
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#00f0ff';
+            ctx.fillRect(b.x - 2, b.y, 4, 15);
+            ctx.restore();
+
+            if (b.y < 0) bullets.splice(i, 1);
+        }
+
+        const currentData = sentencesData[currentSentenceIdx];
+        const targetWord = currentData.words[targetWordIdx];
+
+        meteors.forEach((m) => {
+            m.x += m.dx;
+            m.y += m.dy;
+            m.rot += m.rotSpeed;
+
+            if (m.x - m.radius < 10) {
+                m.x = m.radius + 10;
+                m.dx *= -1;
+            } else if (m.x + m.radius > canvas.width - 10) {
+                m.x = canvas.width - m.radius - 10;
+                m.dx *= -1;
+            }
+
+            if (m.y - m.radius < 135) {
+                m.y = m.radius + 135;
+                m.dy *= -1;
+            } else if (m.y + m.radius > canvas.height - 120) {
+                m.y = canvas.height - 120 - m.radius;
+                m.dy *= -1;
+            }
+
+            const isTarget = (m.word === targetWord);
+            drawMeteor(m, isTarget);
+        });
+
+        checkCollisions();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function drawShip(x, y) {
+        ctx.save();
+
+        const flameHeight = 12 + Math.random() * 10;
+        const flameGrad = ctx.createLinearGradient(x + 30, y + 42, x + 30, y + 42 + flameHeight);
+        flameGrad.addColorStop(0, '#ffe600');
+        flameGrad.addColorStop(0.5, '#ff4d00');
+        flameGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = flameGrad;
+        ctx.beginPath();
+        ctx.moveTo(x + 22, y + 42);
+        ctx.lineTo(x + 30, y + 42 + flameHeight);
+        ctx.lineTo(x + 38, y + 42);
+        ctx.closePath();
+        ctx.fill();
+
+        const aura = ctx.createRadialGradient(x + 30, y + 25, 5, x + 30, y + 25, 40);
+        aura.addColorStop(0, 'rgba(0, 240, 255, 0.25)');
+        aura.addColorStop(1, 'rgba(0, 240, 255, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(x + 30, y + 25, 40, 0, Math.PI * 2);
+        ctx.fill();
+
+        const shipGrad = ctx.createLinearGradient(x, y, x + 60, y + 45);
+        shipGrad.addColorStop(0, '#d8f8ff');
+        shipGrad.addColorStop(0.4, '#00b7ff');
+        shipGrad.addColorStop(1, '#052356');
+        
+        ctx.fillStyle = shipGrad;
+        ctx.beginPath();
+        ctx.moveTo(x + 30, y);
+        ctx.lineTo(x + 58, y + 42);
+        ctx.lineTo(x + 42, y + 36);
+        ctx.lineTo(x + 18, y + 36);
+        ctx.lineTo(x + 2, y + 42);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const glassGrad = ctx.createLinearGradient(x + 25, y + 12, x + 35, y + 26);
+        glassGrad.addColorStop(0, '#ffffff');
+        glassGrad.addColorStop(1, '#00e1ff');
+        ctx.fillStyle = glassGrad;
+        ctx.beginPath();
+        ctx.ellipse(x + 30, y + 20, 6, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawMeteor(m, isTarget) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+
+        if (currentDifficulty === 'easy' && isTarget) {
+            ctx.strokeStyle = 'rgba(255, 230, 0, 0.6)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.arc(0, 0, m.radius + 8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        ctx.shadowColor = isTarget && currentDifficulty === 'easy' ? 'rgba(255, 230, 0, 0.6)' : 'rgba(0, 240, 255, 0.35)';
+        ctx.shadowBlur = 12;
+
+        const rockGrad = ctx.createRadialGradient(-12, -12, 4, 0, 0, m.radius);
+        rockGrad.addColorStop(0, '#8294b5');
+        rockGrad.addColorStop(0.5, '#394663');
+        rockGrad.addColorStop(1, '#111728');
+
+        ctx.fillStyle = rockGrad;
+        ctx.strokeStyle = isTarget && currentDifficulty === 'easy' ? '#ffe600' : '#4df3ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(10, 15, 30, 0.4)';
+        ctx.beginPath();
+        ctx.arc(-14, -10, 7, 0, Math.PI * 2);
+        ctx.arc(12, 14, 5, 0, Math.PI * 2);
+        ctx.arc(15, -12, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(m.word, 0, 0);
+
+        ctx.restore();
+    }
+
+    function checkCollisions() {
+        const currentData = sentencesData[currentSentenceIdx];
+
+        for (let bIdx = bullets.length - 1; bIdx >= 0; bIdx--) {
+            let b = bullets[bIdx];
+
+            for (let mIdx = meteors.length - 1; mIdx >= 0; mIdx--) {
+                let m = meteors[mIdx];
+
+                let dist = Math.hypot(b.x - m.x, b.y - m.y);
+                if (dist < b.radius + m.radius) {
+                    bullets.splice(bIdx, 1);
+
+                    const correctWord = currentData.words[targetWordIdx];
+
+                    if (m.word === correctWord) {
+                        builtSentence.push(m.word);
+                        meteors.splice(mIdx, 1);
+                        targetWordIdx++;
+                        updateUI();
+
+                        if (targetWordIdx === currentData.words.length) {
+                            currentSentenceIdx++;
+                            if (currentSentenceIdx >= sentencesData.length) {
+                                endGame();
+                            } else {
+                                setTimeout(loadLevel, 350);
+                            }
+                        }
+                    } else {
+                        errorsCount++;
+                        document.getElementById('errors-display').innerText = errorsCount;
+                        flashError();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    function flashError() {
+        const container = document.getElementById('game-container');
+        container.style.borderColor = '#ff4d4d';
+        container.style.boxShadow = '0 0 30px rgba(255, 77, 77, 0.8)';
+        setTimeout(() => {
+            container.style.borderColor = '#00f0ff';
+            container.style.boxShadow = '0 0 25px rgba(0, 240, 255, 0.4)';
+        }, 300);
+    }
+
+    function endGame() {
+        gameActive = false;
+        stopTimer();
+
+        const modeText = currentDifficulty === 'easy' ? 'EASY MODE' : 'HARD MODE';
+        document.getElementById('final-time').innerText = document.getElementById('timer-display').innerText;
+        document.getElementById('final-mode').innerText = modeText;
+        document.getElementById('final-errors').innerText = errorsCount;
+        
+        document.getElementById('win-summary-text').innerHTML = `You completed all 20 levels in <strong style="color:#00f0ff;">${modeText}</strong>!`;
+        document.getElementById('win-screen').style.display = 'flex';
+    }
+</script>
+</body>
+</html>
